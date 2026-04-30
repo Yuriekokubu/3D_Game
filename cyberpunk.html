@@ -1,0 +1,271 @@
+<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Neon Human Explorer - Night Rain</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            background: #050510;
+            font-family: 'Segoe UI', sans-serif;
+            cursor: grab;
+        }
+
+        body:active {
+            cursor: grabbing;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        #select-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(circle, #1a1a3a 0%, #050510 100%);
+            z-index: 100;
+            color: white;
+        }
+
+        .char-card {
+            width: 160px;
+            background: rgba(255, 255, 255, 0.05);
+            border: 1px solid #444;
+            border-radius: 15px;
+            padding: 25px;
+            margin: 10px;
+            cursor: pointer;
+            text-align: center;
+            transition: 0.3s ease;
+        }
+
+        .char-card:hover {
+            border-color: #00f2ff;
+            box-shadow: 0 0 25px #00f2ff;
+            transform: translateY(-5px);
+        }
+
+        #game-ui {
+            display: none;
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            color: #ffffff;
+            pointer-events: none;
+            text-shadow: 2px 2px 4px black;
+        }
+    </style>
+</head>
+
+<body>
+
+    <div id="select-screen">
+        <h1 style="margin-bottom: 30px; letter-spacing: 3px;">🚶 HUMAN EXPLORER</h1>
+        <div style="display:flex;">
+            <div class="char-card" onclick="startGame(0x00f2ff)">BLUE AGENT</div>
+            <div class="char-card" onclick="startGame(0xff00ff)">PINK AGENT</div>
+        </div>
+    </div>
+
+    <div id="game-ui">
+        <b>WASD</b> เดิน | <b>ลากเมาส์</b> หมุนและเงยหน้า | <b>Scroll</b> ซูม<br>
+        <span style="color: #00f2ff;">🌧️ คืนฝนตก: เดินไปดูป้าย "HELLO" และรูปภาพความละเอียดสูง</span>
+    </div>
+
+    <script
+        type="importmap"> { "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } } </script>
+
+    <script type="module">
+        import * as THREE from 'three';
+
+        // --- Scene Setup ---
+        const scene = new THREE.Scene();
+        scene.background = new THREE.Color(0x050510);
+        scene.fog = new THREE.FogExp2(0x050510, 0.015);
+
+        const camera = new THREE.PerspectiveCamera(60, window.innerWidth / window.innerHeight, 0.1, 1000);
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setPixelRatio(window.devicePixelRatio);
+        renderer.setSize(window.innerWidth, window.innerHeight);
+        document.body.appendChild(renderer.domElement);
+
+        // --- Lighting ---
+        scene.add(new THREE.AmbientLight(0xffffff, 0.7));
+        const moon = new THREE.DirectionalLight(0x8888ff, 1.5);
+        moon.position.set(50, 100, 50);
+        scene.add(moon);
+
+        // --- Ground & Sharp Grid ---
+        const ground = new THREE.Mesh(
+            new THREE.PlaneGeometry(400, 400),
+            new THREE.MeshStandardMaterial({ color: 0x0a0a15, roughness: 0.1, metalness: 0.5 })
+        );
+        ground.rotation.x = -Math.PI / 2;
+        scene.add(ground);
+        scene.add(new THREE.GridHelper(400, 80, 0x00f2ff, 0x111133));
+
+        // --- Sharp Texture Loader ---
+        const loader = new THREE.TextureLoader();
+        const maxAnisotropy = renderer.capabilities.getMaxAnisotropy();
+        function loadSharp(url) {
+            const t = loader.load(url);
+            t.anisotropy = maxAnisotropy;
+            t.minFilter = THREE.LinearMipmapLinearFilter;
+            return t;
+        }
+
+        // --- Create Human Character ---
+        function createHuman(color) {
+            const group = new THREE.Group();
+            const mat = new THREE.MeshStandardMaterial({ color, emissive: color, emissiveIntensity: 0.3 });
+            const skinMat = new THREE.MeshStandardMaterial({ color: 0xffdbac });
+
+            // ขา (Legs)
+            const legGeo = new THREE.BoxGeometry(0.35, 1, 0.35);
+            const legL = new THREE.Mesh(legGeo, mat); legL.position.set(-0.25, 0.5, 0);
+            const legR = new THREE.Mesh(legGeo, mat); legR.position.set(0.25, 0.5, 0);
+            group.add(legL, legR);
+
+            // ลำตัว (Torso)
+            const torso = new THREE.Mesh(new THREE.BoxGeometry(0.9, 1.1, 0.5), mat);
+            torso.position.y = 1.5;
+            group.add(torso);
+
+            // แขน (Arms)
+            const armGeo = new THREE.BoxGeometry(0.28, 1, 0.28);
+            const armL = new THREE.Mesh(armGeo, mat); armL.position.set(-0.65, 1.5, 0);
+            const armR = new THREE.Mesh(armGeo, mat); armR.position.set(0.65, 1.5, 0);
+            group.add(armL, armR);
+
+            // หัว (Head)
+            const head = new THREE.Mesh(new THREE.BoxGeometry(0.6, 0.6, 0.6), skinMat);
+            head.position.y = 2.4;
+            group.add(head);
+
+            return group;
+        }
+
+        // --- Billboards ---
+        function createHello() {
+            const canvas = document.createElement('canvas');
+            canvas.width = 2048; canvas.height = 1024;
+            const ctx = canvas.getContext('2d');
+            ctx.fillStyle = '#000'; ctx.fillRect(0, 0, 2048, 1024);
+            ctx.shadowColor = '#00f2ff'; ctx.shadowBlur = 50;
+            ctx.fillStyle = '#00f2ff'; ctx.font = 'bold 350px Arial';
+            ctx.textAlign = 'center'; ctx.fillText("HELLO", 1024, 600);
+
+            const tex = new THREE.CanvasTexture(canvas);
+            tex.anisotropy = maxAnisotropy;
+            const board = new THREE.Mesh(new THREE.BoxGeometry(22, 11, 0.5), new THREE.MeshStandardMaterial({ map: tex, emissive: 0x00f2ff, emissiveIntensity: 1.2 }));
+            board.position.set(0, 10, -40);
+            scene.add(board);
+            const pole = new THREE.Mesh(new THREE.BoxGeometry(0.6, 15, 0.6), new THREE.MeshStandardMaterial({ color: 0x111 }));
+            pole.position.set(0, 5, -40);
+            scene.add(pole);
+        }
+        createHello();
+
+        // Image Billboards
+        const imgs = ['https://picsum.photos/id/10/1024/576', 'https://picsum.photos/id/20/1024/576', 'https://picsum.photos/id/30/1024/576'];
+        for (let i = 0; i < 6; i++) {
+            const board = new THREE.Mesh(new THREE.BoxGeometry(16, 9, 0.5), new THREE.MeshStandardMaterial({ map: loadSharp(imgs[i % 3]), emissive: 0xffffff, emissiveIntensity: 0.2 }));
+            const angle = (i / 6) * Math.PI * 2;
+            board.position.set(Math.cos(angle) * 70, 8, Math.sin(angle) * 70);
+            board.lookAt(0, 8, 0);
+            scene.add(board);
+            const pole = new THREE.Mesh(new THREE.BoxGeometry(0.5, 14, 0.5), new THREE.MeshStandardMaterial({ color: 0x111 }));
+            pole.position.set(board.position.x, 4, board.position.z);
+            scene.add(pole);
+        }
+
+        // --- Rain ---
+        const rainCount = 6000;
+        const rainGeo = new THREE.BufferGeometry();
+        const rainPos = new Float32Array(rainCount * 3);
+        for (let i = 0; i < rainCount * 3; i += 3) {
+            rainPos[i] = (Math.random() - 0.5) * 250; rainPos[i + 1] = Math.random() * 60; rainPos[i + 2] = (Math.random() - 0.5) * 250;
+        }
+        rainGeo.setAttribute('position', new THREE.BufferAttribute(rainPos, 3));
+        const rain = new THREE.Points(rainGeo, new THREE.PointsMaterial({ color: 0xaaaaaa, size: 0.08, transparent: true, opacity: 0.4 }));
+        scene.add(rain);
+
+        // --- Controls & Logic ---
+        let character, cameraAngle = 0, cameraPitch = 0.2, camDist = 16;
+        let isMouseDown = false; const keys = {};
+        const smoothCamPos = new THREE.Vector3();
+
+        window.startGame = (color) => {
+            character = createHuman(color);
+            const light = new THREE.PointLight(color, 15, 20);
+            light.position.y = 3; character.add(light);
+            scene.add(character);
+            document.getElementById('select-screen').style.display = 'none';
+            document.getElementById('game-ui').style.display = 'block';
+        };
+
+        window.addEventListener('keydown', e => keys[e.code] = true);
+        window.addEventListener('keyup', e => keys[e.code] = false);
+        window.addEventListener('mousedown', () => isMouseDown = true);
+        window.addEventListener('mouseup', () => isMouseDown = false);
+        window.addEventListener('mousemove', e => {
+            if (isMouseDown) {
+                cameraAngle -= e.movementX * 0.005;
+                cameraPitch = Math.max(-0.8, Math.min(1.4, cameraPitch + e.movementY * 0.005));
+            }
+        });
+        window.addEventListener('wheel', e => camDist = Math.max(6, Math.min(60, camDist + e.deltaY * 0.02)), { passive: true });
+
+        function animate() {
+            requestAnimationFrame(animate);
+            // Rain Update
+            const p = rain.geometry.attributes.position.array;
+            for (let i = 1; i < p.length; i += 3) { p[i] -= 0.7; if (p[i] < 0) p[i] = 60; }
+            rain.geometry.attributes.position.needsUpdate = true;
+
+            if (!character) return;
+            let mx = 0, mz = 0;
+            if (keys['KeyW']) mz -= 1; if (keys['KeyS']) mz += 1;
+            if (keys['KeyA']) mx -= 1; if (keys['KeyD']) mx += 1;
+            if (mx !== 0 || mz !== 0) {
+                const dir = new THREE.Vector3(mx, 0, mz).normalize().applyAxisAngle(new THREE.Vector3(0, 1, 0), cameraAngle);
+                character.position.addScaledVector(dir, 0.22);
+                character.rotation.y = THREE.MathUtils.lerp(character.rotation.y, Math.atan2(dir.x, dir.z), 0.1);
+
+                // แอนิเมชั่นเดินแบบง่าย (แกว่งแขน/ขา)
+                const t = Date.now() * 0.01;
+                character.children[0].rotation.x = Math.sin(t) * 0.5; // ขาซ้าย
+                character.children[1].rotation.x = -Math.sin(t) * 0.5; // ขาขวา
+            }
+
+            // Camera Update
+            const cx = character.position.x + Math.sin(cameraAngle) * camDist * Math.cos(cameraPitch);
+            const cz = character.position.z + Math.cos(cameraAngle) * camDist * Math.cos(cameraPitch);
+            const cy = character.position.y + Math.sin(cameraPitch) * camDist + 3;
+            smoothCamPos.lerp(new THREE.Vector3(cx, cy, cz), 0.1);
+            camera.position.copy(smoothCamPos);
+            camera.lookAt(character.position.x, character.position.y + 2, character.position.z);
+            renderer.render(scene, camera);
+        }
+        animate();
+        window.onresize = () => {
+            camera.aspect = window.innerWidth / window.innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(window.innerWidth, window.innerHeight);
+        };
+    </script>
+</body>
+
+</html>

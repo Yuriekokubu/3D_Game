@@ -1,0 +1,1510 @@
+﻿<!DOCTYPE html>
+<html lang="th">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Apple Collector — เลือกตัวละคร</title>
+    <style>
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            overflow: hidden;
+            background: #0a0a0a;
+            font-family: 'Segoe UI', sans-serif;
+        }
+
+        canvas {
+            display: block;
+        }
+
+        /* ══════════════════════════════════════════
+   CHARACTER SELECT SCREEN
+══════════════════════════════════════════ */
+        #select-screen {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            background: radial-gradient(ellipse at 50% 30%, #1a3a2a 0%, #0a0f0a 100%);
+            z-index: 100;
+        }
+
+        #select-screen h1 {
+            font-size: 28px;
+            font-weight: 800;
+            letter-spacing: 0.12em;
+            color: #fff;
+            margin-bottom: 6px;
+            text-shadow: 0 0 30px rgba(80, 220, 130, 0.5);
+        }
+
+        #select-screen p {
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.35);
+            letter-spacing: 0.08em;
+            margin-bottom: 40px;
+        }
+
+        #char-cards {
+            display: flex;
+            gap: 18px;
+            flex-wrap: wrap;
+            justify-content: center;
+            max-width: 920px;
+            padding: 0 20px;
+        }
+
+        .char-card {
+            width: 190px;
+            background: rgba(255, 255, 255, 0.04);
+            border: 2px solid rgba(255, 255, 255, 0.1);
+            border-radius: 18px;
+            padding: 24px 16px 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            cursor: pointer;
+            transition: transform 0.2s, border-color 0.2s, box-shadow 0.2s, background 0.2s;
+            position: relative;
+            overflow: hidden;
+        }
+
+        .char-card::before {
+            content: '';
+            position: absolute;
+            inset: 0;
+            opacity: 0;
+            transition: opacity 0.3s;
+            border-radius: 16px;
+        }
+
+        .char-card:hover {
+            transform: translateY(-6px) scale(1.03);
+        }
+
+        .char-card:hover::before {
+            opacity: 1;
+        }
+
+        /* Per-character accent colours applied via JS */
+        .char-card .char-preview {
+            width: 80px;
+            height: 120px;
+            margin-bottom: 14px;
+            position: relative;
+        }
+
+        .char-card .char-preview canvas {
+            width: 80px !important;
+            height: 120px !important;
+            border-radius: 12px;
+            background: transparent;
+        }
+
+        .char-card .char-name {
+            font-size: 15px;
+            font-weight: 700;
+            color: #fff;
+            letter-spacing: 0.06em;
+            margin-bottom: 4px;
+        }
+
+        .char-card .char-desc {
+            font-size: 11px;
+            color: rgba(255, 255, 255, 0.4);
+            text-align: center;
+            line-height: 1.5;
+        }
+
+        .char-card .char-tag {
+            margin-top: 12px;
+            padding: 4px 14px;
+            border-radius: 50px;
+            font-size: 11px;
+            font-weight: 600;
+            letter-spacing: 0.08em;
+            color: #fff;
+        }
+
+        /* ══════════════════════════════════════════
+   GAME HUD
+══════════════════════════════════════════ */
+        #game-ui {
+            display: none;
+            position: absolute;
+            inset: 0;
+            z-index: 10;
+            pointer-events: none;
+        }
+
+        #game-ui.visible {
+            display: block;
+        }
+
+        #hud {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 7px;
+            flex-direction: column;
+            align-items: center;
+            pointer-events: none;
+            padding: 10px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 8px;
+            background: rgba(10, 16, 14, 0.58);
+            backdrop-filter: blur(12px);
+            box-shadow: 0 14px 34px rgba(0, 0, 0, 0.25);
+        }
+
+        .key-row {
+            display: flex;
+            gap: 6px;
+            align-items: center;
+        }
+
+        .key {
+            width: 40px;
+            height: 40px;
+            background: linear-gradient(180deg, rgba(255, 255, 255, 0.16), rgba(255, 255, 255, 0.07));
+            border: 1px solid rgba(255, 255, 255, 0.22);
+            border-bottom-color: rgba(255, 255, 255, 0.1);
+            border-radius: 7px;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            color: rgba(255, 255, 255, 0.82);
+            font-size: 16px;
+            backdrop-filter: blur(8px);
+            transition: all 0.08s;
+            box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.16), 0 4px 14px rgba(0, 0, 0, 0.16);
+        }
+
+        .key.wide {
+            width: 120px;
+            font-size: 11px;
+            letter-spacing: 0.06em;
+            color: rgba(255, 255, 255, 0.5);
+        }
+
+        .key.action {
+            width: 128px;
+        }
+
+        .key.active {
+            background: rgba(100, 220, 130, 0.3);
+            border-color: rgba(100, 220, 130, 0.7);
+            box-shadow: 0 0 10px rgba(100, 220, 130, 0.4);
+            color: white;
+        }
+
+        #score-panel {
+            position: absolute;
+            top: 16px;
+            right: 20px;
+            display: flex;
+            flex-direction: column;
+            align-items: stretch;
+            gap: 10px;
+            min-width: 230px;
+            padding: 14px;
+            border: 1px solid rgba(255, 255, 255, 0.14);
+            border-radius: 8px;
+            background: rgba(10, 16, 14, 0.78);
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 32px rgba(0, 0, 0, 0.28);
+            z-index: 30;
+            pointer-events: auto;
+        }
+
+        #score-label {
+            font-size: 11px;
+            letter-spacing: 0.12em;
+            color: rgba(157, 255, 133, 0.8);
+            text-transform: uppercase;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        #score-display {
+            padding: 10px 12px;
+            border-radius: 8px;
+            background: rgba(255, 255, 255, 0.07);
+            border: 1px solid rgba(255, 255, 255, 0.1);
+            font-size: 30px;
+            font-weight: 700;
+            color: #fff;
+            line-height: 1;
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        #wood-display {
+            font-size: 16px;
+            font-weight: 700;
+            color: rgba(255, 255, 255, 0.88);
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            text-shadow: 0 2px 12px rgba(0, 0, 0, 0.28);
+        }
+
+        #stats-grid {
+            width: 100%;
+            display: grid;
+            gap: 7px;
+        }
+
+        .stat-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 18px;
+            min-height: 34px;
+            padding: 7px 10px;
+            border-radius: 7px;
+            background: rgba(255, 255, 255, 0.045);
+            font-size: 13px;
+            color: rgba(255, 255, 255, 0.68);
+        }
+
+        .stat-row strong {
+            color: #fff;
+            font-size: 15px;
+            font-weight: 800;
+        }
+
+        #apple-icon {
+            font-size: 28px;
+        }
+
+        #score-num {
+            transition: transform 0.15s;
+            display: inline-block;
+        }
+
+        #score-num.pop {
+            transform: scale(1.6);
+            color: #7aff8e;
+        }
+
+        #info {
+            position: absolute;
+            top: 16px;
+            left: 16px;
+            max-width: 300px;
+            padding: 13px 14px;
+            border-radius: 8px;
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            background: rgba(10, 16, 14, 0.62);
+            color: rgba(255, 255, 255, 0.68);
+            font-size: 13px;
+            letter-spacing: 0.02em;
+            line-height: 1.7;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.22);
+        }
+
+        #info b {
+            color: rgba(140, 220, 255, 0.9);
+            font-weight: 600;
+        }
+
+        #action-tip {
+            position: absolute;
+            left: 50%;
+            bottom: 142px;
+            transform: translateX(-50%) translateY(8px);
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            padding: 10px 16px 10px 10px;
+            border-radius: 8px;
+            background: rgba(18, 24, 20, 0.72);
+            border: 1px solid rgba(255, 255, 255, 0.18);
+            color: rgba(255, 255, 255, 0.9);
+            font-size: 13px;
+            font-weight: 600;
+            letter-spacing: 0.02em;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.16s, transform 0.16s;
+            z-index: 40;
+        }
+
+        #action-tip.show {
+            opacity: 1;
+            transform: translateX(-50%) translateY(0);
+        }
+
+        #action-tip b {
+            color: #9dff85;
+        }
+
+        #action-tip .tip-key {
+            width: 34px;
+            height: 34px;
+            border-radius: 7px;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+            background: rgba(157, 255, 133, 0.2);
+            border: 1px solid rgba(157, 255, 133, 0.7);
+            color: #ffffff;
+            font-size: 18px;
+            font-weight: 800;
+            box-shadow: 0 0 14px rgba(157, 255, 133, 0.28);
+        }
+
+        /* Change character button */
+        #btn-change {
+            position: absolute;
+            top: 16px;
+            left: 50%;
+            transform: translateX(-50%);
+            padding: 9px 18px;
+            background: rgba(10, 16, 14, 0.64);
+            border: 1px solid rgba(255, 255, 255, 0.15);
+            border-radius: 8px;
+            color: rgba(255, 255, 255, 0.76);
+            font-size: 12px;
+            letter-spacing: 0.06em;
+            cursor: pointer;
+            backdrop-filter: blur(10px);
+            transition: all 0.15s;
+            pointer-events: auto;
+            z-index: 30;
+            box-shadow: 0 10px 28px rgba(0, 0, 0, 0.22);
+        }
+
+        #btn-change:hover {
+            background: rgba(255, 255, 255, 0.15);
+            color: #fff;
+        }
+
+        /* Active character badge */
+        #active-char-badge {
+            position: absolute;
+            bottom: 90px;
+            left: 16px;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            background: rgba(10, 16, 14, 0.62);
+            border: 1px solid rgba(255, 255, 255, 0.12);
+            border-radius: 8px;
+            padding: 9px 14px;
+            backdrop-filter: blur(10px);
+            box-shadow: 0 10px 30px rgba(0, 0, 0, 0.2);
+        }
+
+        #active-char-dot {
+            width: 10px;
+            height: 10px;
+            border-radius: 50%;
+        }
+
+        #active-char-name {
+            font-size: 12px;
+            color: rgba(255, 255, 255, 0.6);
+            letter-spacing: 0.06em;
+        }
+
+        #win-banner {
+            position: absolute;
+            top: 50%;
+            left: 50%;
+            transform: translate(-50%, -50%) scale(0);
+            background: rgba(8, 24, 8, 0.93);
+            border: 2px solid rgba(100, 220, 100, 0.6);
+            border-radius: 20px;
+            padding: 36px 56px;
+            text-align: center;
+            color: white;
+            backdrop-filter: blur(16px);
+            transition: transform 0.45s cubic-bezier(0.34, 1.56, 0.64, 1);
+            pointer-events: none;
+            z-index: 50;
+        }
+
+        #win-banner.show {
+            transform: translate(-50%, -50%) scale(1);
+            pointer-events: all;
+        }
+
+        #win-banner h1 {
+            font-size: 38px;
+            margin-bottom: 6px;
+        }
+
+        #win-banner p {
+            font-size: 15px;
+            color: rgba(255, 255, 255, 0.5);
+            margin-bottom: 22px;
+        }
+
+        .banner-btns {
+            display: flex;
+            gap: 12px;
+            justify-content: center;
+            flex-wrap: wrap;
+        }
+
+        .banner-primary-actions {
+            display: flex;
+            gap: 12px;
+        }
+
+        .banner-btn {
+            padding: 12px 28px;
+            font-size: 15px;
+            font-weight: 700;
+            letter-spacing: 0.05em;
+            border: none;
+            border-radius: 50px;
+            cursor: pointer;
+            transition: transform 0.12s, box-shadow 0.12s;
+        }
+
+        .banner-btn.green {
+            background: linear-gradient(135deg, #2ecc71, #27ae60);
+            color: #fff;
+            box-shadow: 0 4px 20px rgba(46, 204, 113, 0.4);
+        }
+
+        .banner-btn.blue {
+            background: linear-gradient(135deg, #3a7bd5, #2255aa);
+            color: #fff;
+            box-shadow: 0 4px 20px rgba(58, 123, 213, 0.4);
+        }
+
+        .banner-btn.dark {
+            background: rgba(255, 255, 255, 0.1);
+            color: rgba(255, 255, 255, 0.85);
+            border: 1px solid rgba(255, 255, 255, 0.16);
+        }
+
+        .banner-btn:hover {
+            transform: scale(1.07);
+        }
+
+        .banner-btn:active {
+            transform: scale(0.96);
+        }
+
+        #collect-flash {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(ellipse at center, rgba(80, 255, 100, 0.15) 0%, transparent 68%);
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.06s;
+        }
+    </style>
+</head>
+
+<body>
+
+    <!-- ══ CHARACTER SELECT ══ -->
+    <div id="select-screen">
+        <h1>🍎 APPLE COLLECTOR</h1>
+        <p>เลือกตัวละครของคุณ</p>
+        <div id="char-cards"></div>
+    </div>
+
+    <!-- ══ GAME UI ══ -->
+    <div id="game-ui">
+        <div id="collect-flash"></div>
+
+        <div id="info">
+            <b>Controls</b><br>
+            WASD / ↑↓←→ เดิน · SPACE กระโดด · E ตัดต้นไม้
+        </div>
+
+        <button id="btn-change">🎭 เปลี่ยนตัวละคร</button>
+
+        <div id="score-panel">
+            <div id="score-label"><span>สถิติ</span><span>LIVE</span></div>
+            <div id="score-display">
+                <span id="apple-icon">🍎</span>
+                <span id="score-num">0 / 5</span>
+            </div>
+            <div id="stats-grid">
+                <div class="stat-row">
+                    <span>🪓 ตัดต้นไม้</span>
+                    <strong id="tree-cut-num">0</strong>
+                </div>
+                <div class="stat-row">
+                    <span>🪵 ไม้ที่ได้</span>
+                    <strong id="wood-num">0</strong>
+                </div>
+                <div class="stat-row">
+                    <span>🌲 ต้นไม้เหลือ</span>
+                    <strong id="tree-left-num">12</strong>
+                </div>
+                <div class="stat-row">
+                    <span>⚙️ อาวุธ</span>
+                    <strong id="weapon-name">ขวาน</strong>
+                </div>
+            </div>
+        </div>
+
+        <div id="hud">
+            <div class="key-row">
+                <div class="key" id="key-up">↑</div>
+            </div>
+            <div class="key-row">
+                <div class="key" id="key-left">←</div>
+                <div class="key" id="key-down">↓</div>
+                <div class="key" id="key-right">→</div>
+            </div>
+            <div class="key-row">
+                <div class="key wide" id="key-space">SPACE — กระโดด</div>
+            </div>
+            <div class="key-row">
+                <div class="key wide action" id="key-chop">E - CHOP</div>
+            </div>
+        </div>
+
+        <div id="action-tip">กด <b>E</b> เพื่อตัดต้นไม้</div>
+
+        <div id="active-char-badge">
+            <div id="active-char-dot"></div>
+            <div id="active-char-name">—</div>
+        </div>
+
+        <div id="win-banner">
+            <h1>🎉 เก็บครบแล้ว!</h1>
+            <p>คุณเก็บแอปเปิ้ลครบ 5 ลูก!</p>
+            <div class="banner-btns">
+                <div class="banner-primary-actions">
+                    <button class="banner-btn dark" id="btn-hide-win">ซ่อนไว้ก่อน</button>
+                    <button class="banner-btn green" id="btn-restart">🔄 เริ่มใหม่</button>
+                </div>
+                <button class="banner-btn blue" id="btn-change2">🎭 เปลี่ยนตัวละคร</button>
+            </div>
+        </div>
+    </div>
+
+    <script type="importmap">
+{ "imports": { "three": "https://unpkg.com/three@0.160.0/build/three.module.js" } }
+</script>
+    <script type="module">
+        import * as THREE from 'three';
+
+        // ═══════════════════════════════════════════════════════════
+        //  CHARACTER DEFINITIONS
+        // ═══════════════════════════════════════════════════════════
+        const CHARACTERS = [
+            {
+                id: 'hero',
+                name: 'HERO',
+                desc: 'นักผจญภัย\nเสื้อสีน้ำเงิน',
+                tag: '⚔️ นักรบ',
+                accent: '#3a7bd5',
+                skin: 0xf1c27d, hair: 0x2c1810,
+                shirt: 0x3a7bd5, pants: 0x2c3e50, shoes: 0x1a1a2e,
+            },
+            {
+                id: 'ninja',
+                name: 'NINJA',
+                desc: 'นักรบเงา\nชุดดำทั้งตัว',
+                tag: '🥷 นินจา',
+                accent: '#8e44ad',
+                skin: 0xd4956a, hair: 0x0a0a0a,
+                shirt: 0x1a1a2e, pants: 0x111111, shoes: 0x2c2c2c,
+            },
+            {
+                id: 'farmer',
+                name: 'FARMER',
+                desc: 'ชาวไร่ผู้กล้า\nหมวกสีน้ำตาล',
+                tag: '🌾 ชาวไร่',
+                accent: '#e67e22',
+                skin: 0xe8b88a, hair: 0x7b4f2e,
+                shirt: 0xe67e22, pants: 0x6d4c41, shoes: 0x4e342e,
+            },
+            {
+                id: 'explorer',
+                name: 'EXPLORER',
+                desc: 'นักสำรวจ\nชุดสีเขียว',
+                tag: '🔭 นักสำรวจ',
+                accent: '#27ae60',
+                skin: 0xfad7b0, hair: 0x4a3728,
+                shirt: 0x27ae60, pants: 0x1e5631, shoes: 0x2d4a1e,
+            },
+        ];
+
+        // ═══════════════════════════════════════════════════════════
+        //  BUILD MINI PREVIEW CANVASES (for the select screen)
+        // ═══════════════════════════════════════════════════════════
+        function buildPreviewRenderer(charDef) {
+            const w = 80, h = 120;
+            const prevRenderer = new THREE.WebGLRenderer({ antialias: true, alpha: true });
+            prevRenderer.setSize(w, h);
+            prevRenderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+            prevRenderer.shadowMap.enabled = false;
+            prevRenderer.setClearColor(0x000000, 0);
+
+            const prevScene = new THREE.Scene();
+            const prevCamera = new THREE.PerspectiveCamera(42, w / h, 0.1, 50);
+            prevCamera.position.set(0, 1.8, 5.5);
+            prevCamera.lookAt(0, 1.5, 0);
+
+            prevScene.add(new THREE.AmbientLight(0xffffff, 0.9));
+            const dl = new THREE.DirectionalLight(0xffffff, 1.2);
+            dl.position.set(3, 6, 4); prevScene.add(dl);
+            const fl = new THREE.DirectionalLight(0x8ec5fc, 0.4);
+            fl.position.set(-3, 2, -3); prevScene.add(fl);
+
+            const group = buildCharacterMesh(charDef);
+            prevScene.add(group);
+
+            // Animate preview spin
+            let af;
+            function loop() {
+                af = requestAnimationFrame(loop);
+                group.rotation.y += 0.015;
+                prevRenderer.render(prevScene, prevCamera);
+            }
+            loop();
+            return { canvas: prevRenderer.domElement, stop: () => cancelAnimationFrame(af), renderer: prevRenderer };
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        //  CHARACTER MESH BUILDER  (returns a Group with limb refs)
+        // ═══════════════════════════════════════════════════════════
+        function mat(color, roughness = 0.7, metalness = 0) {
+            return new THREE.MeshStandardMaterial({ color, roughness, metalness });
+        }
+        function bx(w, h, d, m) { const mesh = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), m); mesh.castShadow = true; mesh.receiveShadow = true; return mesh; }
+        function sp(r, m) { const mesh = new THREE.Mesh(new THREE.SphereGeometry(r, 16, 16), m); mesh.castShadow = true; return mesh; }
+        function cy(rt, rb, h, m) { const mesh = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, h, 12), m); mesh.castShadow = true; return mesh; }
+
+        function createAxe() {
+            const axe = new THREE.Group();
+            const handle = bx(0.08, 0.9, 0.08, mat(0x7a4b25, 0.85));
+            handle.position.y = -0.34;
+            axe.add(handle);
+            const grip = bx(0.13, 0.2, 0.13, mat(0x5a341b, 0.8));
+            grip.position.y = 0;
+            axe.add(grip);
+            const head = bx(0.48, 0.2, 0.08, mat(0xcfd8dc, 0.35, 0.35));
+            head.position.set(0.14, -0.78, 0);
+            axe.add(head);
+            const edge = bx(0.08, 0.28, 0.1, mat(0xf4f8fa, 0.25, 0.55));
+            edge.position.set(0.42, -0.78, 0);
+            axe.add(edge);
+            axe.position.set(0, -0.78, 0.01);
+            axe.rotation.set(0.12, 0.08, -0.18);
+            return axe;
+        }
+
+        function createChainsaw(inHand = true) {
+            const saw = new THREE.Group();
+            const body = bx(0.42, 0.22, 0.18, mat(0xf39c12, 0.55));
+            body.position.set(0, -0.16, 0);
+            saw.add(body);
+            const motor = bx(0.18, 0.26, 0.2, mat(0x2c3e50, 0.45, 0.1));
+            motor.position.set(-0.26, -0.16, 0);
+            saw.add(motor);
+            const blade = bx(0.58, 0.09, 0.05, mat(0xdfe6e9, 0.28, 0.45));
+            blade.position.set(0.5, -0.16, 0);
+            saw.add(blade);
+            const teethMat = mat(0xffffff, 0.25, 0.35);
+            for (let i = 0; i < 5; i++) {
+                const tooth = bx(0.055, 0.045, 0.065, teethMat);
+                tooth.position.set(0.25 + i * 0.11, -0.08, 0);
+                saw.add(tooth);
+            }
+            const handle = bx(0.12, 0.34, 0.09, mat(0x111111, 0.65));
+            handle.position.set(-0.1, 0.13, 0);
+            saw.add(handle);
+            saw.userData.weaponPart = true;
+            if (inHand) {
+                saw.position.set(0.03, -0.78, 0.08);
+                saw.rotation.set(0.18, 0.08, -0.2);
+                saw.scale.setScalar(0.85);
+            } else {
+                saw.rotation.set(0, 0.35, 0);
+                saw.scale.setScalar(1.25);
+            }
+            return saw;
+        }
+
+        function buildCharacterMesh(def) {
+            const skinM = mat(def.skin);
+            const hairM = mat(def.hair, 0.9);
+            const shirtM = mat(def.shirt, 0.6);
+            const pantsM = mat(def.pants);
+            const shoesM = mat(def.shoes, 0.5);
+            const eyeM = mat(0x1a1a2e, 0.3);
+            const whiteM = mat(0xffffff, 0.5);
+            const mouthM = mat(0xc97060, 0.6);
+
+            const group = new THREE.Group();
+
+            // ── Torso / hips / neck ──────────────────────────────
+            const torso = bx(0.8, 1.1, 0.45, shirtM); torso.position.y = 1.55; group.add(torso);
+            const collar = bx(0.6, 0.12, 0.46, shirtM); collar.position.y = 2.02; group.add(collar);
+            const hips = bx(0.75, 0.35, 0.42, pantsM); hips.position.y = 0.98; group.add(hips);
+            const neck = cy(0.14, 0.16, 0.22, skinM); neck.position.y = 2.09; group.add(neck);
+
+            // Ninja belt
+            if (def.id === 'ninja') {
+                const belt = bx(0.82, 0.12, 0.48, mat(0x6c1aaa)); belt.position.y = 1.05; group.add(belt);
+                const buckle = bx(0.15, 0.15, 0.1, mat(0xaaaaaa, 0.3, 0.7)); buckle.position.set(0, 1.05, 0.25); group.add(buckle);
+            }
+            // Farmer overalls strap
+            if (def.id === 'farmer') {
+                const strap = bx(0.15, 0.8, 0.07, mat(0x6d4c41)); strap.position.set(0, 1.55, 0.24); group.add(strap);
+                const pocket = bx(0.22, 0.18, 0.07, mat(0x8b6347)); pocket.position.set(-0.2, 1.3, 0.24); group.add(pocket);
+            }
+            // Explorer vest pocket
+            if (def.id === 'explorer') {
+                const vp = bx(0.24, 0.2, 0.08, mat(0x1a6b35)); vp.position.set(0.18, 1.6, 0.24); group.add(vp);
+            }
+
+            // ── Head ────────────────────────────────────────────
+            const head = new THREE.Group(); head.position.y = 2.28; group.add(head);
+            const headM2 = bx(0.72, 0.75, 0.65, skinM); head.add(headM2);
+            [[-0.38, 0, 0], [0.38, 0, 0]].forEach(([x, y, z]) => { const e = bx(0.08, 0.2, 0.12, skinM); e.position.set(x, y, z); head.add(e); });
+
+            // Hair styles
+            if (def.id === 'ninja') {
+                // Ninja mask covers most of face
+                const mask = bx(0.74, 0.5, 0.68, mat(0x111111)); mask.position.y = -0.05; head.add(mask);
+                const band = bx(0.78, 0.18, 0.7, mat(0x1a0033)); band.position.y = 0.35; head.add(band);
+            } else if (def.id === 'farmer') {
+                // Straw hat
+                const brim = bx(1.1, 0.07, 1.1, mat(0xd4a843, 0.9)); brim.position.y = 0.44; head.add(brim);
+                const crown = bx(0.65, 0.32, 0.68, mat(0xc49b30, 0.9)); crown.position.y = 0.64; head.add(crown);
+                const hairF = bx(0.74, 0.12, 0.68, hairM); hairF.position.y = 0.35; head.add(hairF);
+            } else {
+                // Standard hair
+                const ht = bx(0.76, 0.22, 0.68, hairM); ht.position.y = 0.42; head.add(ht);
+                bx(0.74, 0.12, 0.2, hairM).position.set(0, 0.3, 0.36); head.add(head.children[head.children.length - 1]);
+                [[-0.39, 0.2, 0], [0.39, 0.2, 0]].forEach(([x, y, z]) => { const s = bx(0.1, 0.35, 0.65, hairM); s.position.set(x, y, z); head.add(s); });
+                if (def.id === 'explorer') {
+                    // Explorer bandana
+                    const bnd = bx(0.78, 0.18, 0.7, mat(0xcc3333, 0.7)); bnd.position.y = -0.2; head.add(bnd);
+                }
+            }
+
+            // Eyes
+            if (def.id !== 'ninja') {
+                [[-0.15, 0.08, 0.33], [0.15, 0.08, 0.33]].forEach(([x, y, z]) => {
+                    const ew = sp(0.095, whiteM); ew.position.set(x, y, z); head.add(ew);
+                    const ep = sp(0.055, eyeM); ep.position.set(x, y, z + 0.085); head.add(ep);
+                });
+                [[-0.15, 0.21, 0.34], [0.15, 0.21, 0.34]].forEach(([x, y, z]) => { const br = bx(0.16, 0.035, 0.04, hairM); br.position.set(x, y, z); head.add(br); });
+                const nose = bx(0.1, 0.12, 0.12, skinM); nose.position.set(0, -0.06, 0.38); head.add(nose);
+                const mouth = bx(0.22, 0.04, 0.05, mouthM); mouth.position.set(0, -0.22, 0.34); head.add(mouth);
+            } else {
+                // Ninja slit eyes
+                [[-0.15, 0.1, 0.36], [0.15, 0.1, 0.36]].forEach(([x, y, z]) => {
+                    const se = bx(0.14, 0.04, 0.05, mat(0xff2222, 0.2, 0.4)); se.position.set(x, y, z); head.add(se);
+                });
+            }
+
+            // ── Arms ────────────────────────────────────────────
+            function buildArm(side) {
+                const u = new THREE.Group(); u.position.set(side * 0.52, 2.1, 0); group.add(u);
+                bx(0.26, 0.7, 0.26, shirtM).position.y = -0.35; u.add(u.children[u.children.length] || bx(0.26, 0.7, 0.26, shirtM));
+                const um = bx(0.26, 0.7, 0.26, shirtM); um.position.y = -0.35; u.add(um);
+                const l = new THREE.Group(); l.position.y = -0.7; u.add(l);
+                bx(0.22, 0.65, 0.22, skinM).position.y = -0.325; l.add(l.children[l.children.length] || bx(0.22, 0.65, 0.22, skinM));
+                const lm = bx(0.22, 0.65, 0.22, skinM); lm.position.y = -0.325; l.add(lm);
+                const hm = bx(0.22, 0.22, 0.14, skinM); hm.position.y = -0.76; l.add(hm);
+                return { upper: u, lower: l };
+            }
+            // Clean arm build
+            function arm(side) {
+                const u = new THREE.Group(); u.position.set(side * 0.52, 2.1, 0); group.add(u);
+                const um = bx(0.26, 0.7, 0.26, shirtM); um.position.y = -0.35; u.add(um);
+                const l = new THREE.Group(); l.position.y = -0.7; u.add(l);
+                const lm = bx(0.22, 0.65, 0.22, skinM); lm.position.y = -0.325; l.add(lm);
+                const hm = bx(0.22, 0.22, 0.14, skinM); hm.position.y = -0.76; l.add(hm);
+                return { upper: u, lower: l };
+            }
+            function leg(side) {
+                const u = new THREE.Group(); u.position.set(side * 0.22, 0.82, 0); group.add(u);
+                const um = bx(0.3, 0.72, 0.3, pantsM); um.position.y = -0.36; u.add(um);
+                const l = new THREE.Group(); l.position.y = -0.72; u.add(l);
+                const lm = bx(0.26, 0.68, 0.26, pantsM); lm.position.y = -0.34; l.add(lm);
+                const fm = bx(0.28, 0.16, 0.42, shoesM); fm.position.set(0, -0.74, 0.08); l.add(fm);
+                return { upper: u, lower: l };
+            }
+
+            const armL = arm(-1), armR = arm(1);
+            const legL = leg(-1), legR = leg(1);
+
+            return { group, torso, head, armL, armR, legL, legR };
+        }
+
+        // ═══════════════════════════════════════════════════════════
+        //  BUILD SELECT SCREEN CARDS
+        // ═══════════════════════════════════════════════════════════
+        const previews = {};
+        const cardsEl = document.getElementById('char-cards');
+
+        CHARACTERS.forEach(def => {
+            const card = document.createElement('div');
+            card.className = 'char-card';
+            card.style.cssText = `--accent:${def.accent}`;
+            card.innerHTML = `
+        <div class="char-preview" id="prev-${def.id}"></div>
+        <div class="char-name">${def.name}</div>
+        <div class="char-desc">${def.desc.replace('\n', '<br>')}</div>
+        <div class="char-tag" style="background:${def.accent}22;color:${def.accent};border:1px solid ${def.accent}44">${def.tag}</div>
+    `;
+            card.style.borderColor = def.accent + '33';
+            card.addEventListener('mouseenter', () => { card.style.borderColor = def.accent + 'aa'; card.style.boxShadow = `0 8px 40px ${def.accent}33`; });
+            card.addEventListener('mouseleave', () => { card.style.borderColor = def.accent + '33'; card.style.boxShadow = 'none'; });
+            card.addEventListener('click', () => startGame(def));
+            cardsEl.appendChild(card);
+
+            // Build mini preview after DOM is ready
+            requestAnimationFrame(() => {
+                const prev = buildPreviewRenderer(def);
+                document.getElementById(`prev-${def.id}`).appendChild(prev.canvas);
+                previews[def.id] = prev;
+            });
+        });
+
+        // ═══════════════════════════════════════════════════════════
+        //  MAIN SCENE
+        // ═══════════════════════════════════════════════════════════
+        const scene = new THREE.Scene();
+        scene.fog = new THREE.FogExp2(0x87ceeb, 0.016);
+        scene.background = new THREE.Color(0x87ceeb);
+
+        const camera = new THREE.PerspectiveCamera(60, innerWidth / innerHeight, 0.1, 500);
+
+        const renderer = new THREE.WebGLRenderer({ antialias: true });
+        renderer.setSize(innerWidth, innerHeight);
+        renderer.setPixelRatio(Math.min(devicePixelRatio, 2));
+        renderer.shadowMap.enabled = true;
+        renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+        renderer.toneMapping = THREE.ACESFilmicToneMapping;
+        renderer.toneMappingExposure = 1.1;
+        document.body.appendChild(renderer.domElement);
+        // Put canvas behind select screen
+        renderer.domElement.style.position = 'absolute';
+        renderer.domElement.style.inset = '0';
+        renderer.domElement.style.zIndex = '0';
+
+        // Lighting
+        scene.add(new THREE.AmbientLight(0xfff0e0, 0.65));
+        const sun = new THREE.DirectionalLight(0xfff5cc, 2.0);
+        sun.position.set(10, 22, 12); sun.castShadow = true;
+        sun.shadow.mapSize.set(2048, 2048);
+        sun.shadow.camera.left = -40; sun.shadow.camera.right = 40;
+        sun.shadow.camera.top = 40; sun.shadow.camera.bottom = -40;
+        sun.shadow.camera.far = 140; sun.shadow.bias = -0.001;
+        scene.add(sun);
+        const fill = new THREE.DirectionalLight(0x8ec5fc, 0.4); fill.position.set(-5, 3, -5); scene.add(fill);
+
+        // Ground
+        const gnd = new THREE.Mesh(new THREE.PlaneGeometry(140, 140, 50, 50), new THREE.MeshStandardMaterial({ color: 0x4a9e3f, roughness: 0.95 }));
+        gnd.rotation.x = -Math.PI / 2; gnd.receiveShadow = true; scene.add(gnd);
+        const grid = new THREE.GridHelper(140, 46, 0x3a8030, 0x3a8030);
+        grid.material.opacity = 0.22; grid.material.transparent = true; scene.add(grid);
+
+        // Trees
+        const TREE_SPOTS = [[-8, -6], [10, -8], [-12, 5], [7, 10], [-5, 15], [14, 4], [-14, -2], [3, -15], [18, -6], [-18, 12], [6, 20], [-9, -18]];
+        const trees = [];
+
+        function addTree(x, z) {
+            const group = new THREE.Group();
+            group.position.set(x, 0, z);
+            scene.add(group);
+            const tr = cy(0.12, 0.18, 1.2, new THREE.MeshStandardMaterial({ color: 0x8B5E3C, roughness: 0.9 }));
+            tr.position.set(0, 0.6, 0); group.add(tr);
+            const leaves = [];
+            [[1.0, 2.2, 2.3, 0x2d6a4f], [0.75, 1.8, 3.2, 0x40916c]].forEach(([r, h, y, c]) => {
+                const f = new THREE.Mesh(new THREE.ConeGeometry(r, h, 7), new THREE.MeshStandardMaterial({ color: c, roughness: 0.9 }));
+                f.position.set(0, y, 0); f.castShadow = true; group.add(f); leaves.push(f);
+            });
+            const sawRing = new THREE.Mesh(new THREE.TorusGeometry(0.34, 0.025, 8, 32),
+                new THREE.MeshBasicMaterial({ color: 0xffb347, transparent: true, opacity: 0, depthWrite: false }));
+            sawRing.position.y = 0.92;
+            sawRing.rotation.x = Math.PI / 2;
+            group.add(sawRing);
+
+            const chipMat = new THREE.MeshBasicMaterial({ color: 0xd09a52, transparent: true, opacity: 0 });
+            const chips = [];
+            for (let i = 0; i < 10; i++) {
+                const chip = bx(0.06, 0.035, 0.035, chipMat.clone());
+                chip.position.set(0, 0.9, 0);
+                group.add(chip);
+                chips.push(chip);
+            }
+            trees.push({ group, trunk: tr, leaves, sawRing, chips, hp: 3, maxHp: 3, hitT: 0, sawT: 0, fallT: 0, falling: false, removed: false, fallX: 0, fallZ: 1 });
+        }
+
+        function resetTrees() {
+            trees.forEach(tree => { if (tree.group.parent) scene.remove(tree.group); });
+            trees.length = 0;
+            TREE_SPOTS.forEach(([x, z]) => addTree(x, z));
+        }
+        resetTrees();
+
+        // Weapon pickups
+        const WEAPONS = {
+            axe: { name: 'ขวาน', damage: 1, chopTime: 0.58, cooldown: 0.68, build: () => createAxe() },
+            chainsaw: { name: 'เลื่อยไฟฟ้า', damage: 3, chopTime: 0.38, cooldown: 0.46, build: () => createChainsaw(true) }
+        };
+        const WEAPON_PICKUP_SPOTS = [{ type: 'chainsaw', x: 4, z: -3 }];
+        const weaponPickups = [];
+
+        function spawnWeaponPickup(def) {
+            const group = new THREE.Group();
+            group.position.set(def.x, 0.28, def.z);
+            const model = createChainsaw(false);
+            group.add(model);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.75, 0.035, 8, 32),
+                new THREE.MeshBasicMaterial({ color: 0x9dff85, transparent: true, opacity: 0.45, depthWrite: false }));
+            ring.rotation.x = Math.PI / 2;
+            ring.position.y = -0.22;
+            group.add(ring);
+            scene.add(group);
+            return { type: def.type, group, ring, collected: false };
+        }
+
+        function resetWeaponPickups() {
+            weaponPickups.forEach(item => { if (item.group.parent) scene.remove(item.group); });
+            weaponPickups.length = 0;
+            WEAPON_PICKUP_SPOTS.forEach(def => weaponPickups.push(spawnWeaponPickup(def)));
+        }
+        resetWeaponPickups();
+
+        // Shadow
+        const shadowBlob = new THREE.Mesh(new THREE.CircleGeometry(0.55, 16),
+            new THREE.MeshBasicMaterial({ color: 0x000000, transparent: true, opacity: 0.22, depthWrite: false }));
+        shadowBlob.rotation.x = -Math.PI / 2; shadowBlob.position.y = 0.01;
+        scene.add(shadowBlob);
+
+        // Apples
+        const APPLE_SPOTS = [[-5, 3], [6, -5], [-3, -8], [9, 7], [-8, -1]];
+        const appleMat = new THREE.MeshStandardMaterial({ color: 0xe8262b, roughness: 0.38, metalness: 0.1 });
+        const stemMat = new THREE.MeshStandardMaterial({ color: 0x5c3a1e, roughness: 0.9 });
+        const leafMat = new THREE.MeshStandardMaterial({ color: 0x2d8c3c, roughness: 0.8 });
+
+        const apples = [];
+        function spawnApple(x, z) {
+            const g = new THREE.Group(); const baseY = 0.38;
+            g.position.set(x, baseY, z); g.scale.set(1, 1, 1); scene.add(g);
+            const body = new THREE.Mesh(new THREE.SphereGeometry(0.30, 14, 14), appleMat.clone());
+            body.scale.set(1, 0.92, 1); body.castShadow = true; g.add(body);
+            const dimple = new THREE.Mesh(new THREE.SphereGeometry(0.07, 8, 8), new THREE.MeshStandardMaterial({ color: 0x9b1b1b, roughness: 0.8 }));
+            dimple.position.y = 0.27; dimple.scale.set(1, 0.4, 1); g.add(dimple);
+            const stem2 = cy(0.025, 0.035, 0.2, stemMat); stem2.position.y = 0.34; g.add(stem2);
+            const leaf = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 6), leafMat);
+            leaf.scale.set(1.7, 0.45, 0.9); leaf.position.set(0.1, 0.40, 0); leaf.rotation.z = 0.35; g.add(leaf);
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.4, 0.035, 8, 26),
+                new THREE.MeshBasicMaterial({ color: 0xffee44, transparent: true, opacity: 0, depthWrite: false }));
+            ring.rotation.x = Math.PI / 2; ring.position.y = -0.1; g.add(ring);
+            const spkMat = new THREE.MeshBasicMaterial({ color: 0xffee44, transparent: true, opacity: 0.7 });
+            const sparkles = [];
+            for (let s = 0; s < 4; s++) {
+                const sk = new THREE.Mesh(new THREE.SphereGeometry(0.04, 6, 6), spkMat.clone());
+                const angle = (s / 4) * Math.PI * 2;
+                sk.position.set(Math.cos(angle) * 0.5, 0.1 + s * 0.05, Math.sin(angle) * 0.5);
+                g.add(sk); sparkles.push(sk);
+            }
+            return { group: g, ring, sparkles, collected: false, bouncing: false, bounceT: 0, baseY };
+        }
+        APPLE_SPOTS.forEach(([x, z]) => apples.push(spawnApple(x, z)));
+
+        // ═══════════════════════════════════════════════════════════
+        //  GAME STATE
+        // ═══════════════════════════════════════════════════════════
+        const character = new THREE.Group(); scene.add(character);
+        let charParts = null; // { torso, head, armL, armR, legL, legR }
+
+        const keys = {};
+        const keyMap = {
+            ArrowUp: 'key-up', ArrowDown: 'key-down', ArrowLeft: 'key-left', ArrowRight: 'key-right', Space: 'key-space',
+            KeyW: 'key-up', KeyS: 'key-down', KeyA: 'key-left', KeyD: 'key-right', KeyE: 'key-chop'
+        };
+        window.addEventListener('keydown', e => {
+            getAudio();
+            if (e.code === 'KeyE' && !keys[e.code]) tryChopTree();
+            keys[e.code] = true;
+            const el = document.getElementById(keyMap[e.code]); if (el) el.classList.add('active');
+            if (e.code === 'Space' || e.code === 'KeyE') e.preventDefault();
+        });
+        window.addEventListener('pointerdown', getAudio, { once: true });
+        window.addEventListener('keyup', e => {
+            keys[e.code] = false;
+            const el = document.getElementById(keyMap[e.code]); if (el) el.classList.remove('active');
+        });
+
+        const SPEED = 0.07, GRAVITY = -18, JUMP_FORCE = 7.8;
+        let walkCycle = 0, isMoving = false, facingAngle = 0, jumpVY = 0, charBaseY = 0, isGrounded = true, score = 0, wood = 0, treesCut = 0;
+        let chopTimer = 0, chopCooldown = 0;
+        let currentWeapon = 'axe';
+        let heldWeaponMesh = null;
+        let audioCtx = null;
+        const smoothCamPos = new THREE.Vector3(0, 5, 10);
+        const smoothLookAt = new THREE.Vector3(0, 1.5, 0);
+        const clock = new THREE.Clock();
+
+        function getAudio() {
+            if (!audioCtx) audioCtx = new (window.AudioContext || window.webkitAudioContext)();
+            if (audioCtx.state === 'suspended') audioCtx.resume();
+            return audioCtx;
+        }
+
+        function tone(freq, duration = 0.12, type = 'sine', volume = 0.12, delay = 0) {
+            const ctx = getAudio();
+            const osc = ctx.createOscillator();
+            const gain = ctx.createGain();
+            osc.type = type;
+            osc.frequency.setValueAtTime(freq, ctx.currentTime + delay);
+            gain.gain.setValueAtTime(0.0001, ctx.currentTime + delay);
+            gain.gain.exponentialRampToValueAtTime(volume, ctx.currentTime + delay + 0.012);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + duration);
+            osc.connect(gain).connect(ctx.destination);
+            osc.start(ctx.currentTime + delay);
+            osc.stop(ctx.currentTime + delay + duration + 0.02);
+        }
+
+        function noise(duration = 0.12, volume = 0.12, delay = 0, filterFreq = 900) {
+            const ctx = getAudio();
+            const buffer = ctx.createBuffer(1, Math.max(1, ctx.sampleRate * duration), ctx.sampleRate);
+            const data = buffer.getChannelData(0);
+            for (let i = 0; i < data.length; i++) data[i] = Math.random() * 2 - 1;
+            const source = ctx.createBufferSource();
+            const filter = ctx.createBiquadFilter();
+            const gain = ctx.createGain();
+            filter.type = 'bandpass';
+            filter.frequency.value = filterFreq;
+            filter.Q.value = 1.2;
+            gain.gain.setValueAtTime(volume, ctx.currentTime + delay);
+            gain.gain.exponentialRampToValueAtTime(0.0001, ctx.currentTime + delay + duration);
+            source.buffer = buffer;
+            source.connect(filter).connect(gain).connect(ctx.destination);
+            source.start(ctx.currentTime + delay);
+        }
+
+        const sounds = {
+            apple() { tone(660, 0.08, 'sine', 0.08); tone(990, 0.12, 'sine', 0.07, 0.06); },
+            axe() { noise(0.08, 0.16, 0, 520); tone(150, 0.1, 'triangle', 0.08); },
+            chainsaw() { noise(0.28, 0.12, 0, 1200); tone(95, 0.22, 'sawtooth', 0.05); tone(130, 0.16, 'sawtooth', 0.04, 0.08); },
+            pickup() { tone(520, 0.08, 'square', 0.06); tone(780, 0.1, 'square', 0.05, 0.07); },
+            fall() { noise(0.3, 0.18, 0, 180); tone(70, 0.28, 'triangle', 0.12); }
+        };
+
+        const scoreNumEl = document.getElementById('score-num');
+        const woodNumEl = document.getElementById('wood-num');
+        const treeCutNumEl = document.getElementById('tree-cut-num');
+        const treeLeftNumEl = document.getElementById('tree-left-num');
+        const weaponNameEl = document.getElementById('weapon-name');
+        const actionTipEl = document.getElementById('action-tip');
+        actionTipEl.innerHTML = '<span class="tip-key">E</span><span>กดเพื่อตัดต้นไม้</span>';
+        function updateStats() {
+            scoreNumEl.textContent = `${score} / ${APPLE_SPOTS.length}`;
+            woodNumEl.textContent = wood;
+            treeCutNumEl.textContent = treesCut;
+            treeLeftNumEl.textContent = Math.max(0, TREE_SPOTS.length - treesCut);
+            weaponNameEl.textContent = WEAPONS[currentWeapon].name;
+        }
+
+        function triggerScorePop() {
+            updateStats();
+            sounds.apple();
+            scoreNumEl.classList.add('pop'); setTimeout(() => scoreNumEl.classList.remove('pop'), 220);
+            const f = document.getElementById('collect-flash'); f.style.opacity = '1'; setTimeout(() => f.style.opacity = '0', 130);
+            if (score === APPLE_SPOTS.length) setTimeout(() => document.getElementById('win-banner').classList.add('show'), 700);
+        }
+
+        function triggerWoodPop() {
+            updateStats();
+            woodNumEl.style.transform = 'scale(1.18)';
+            setTimeout(() => woodNumEl.style.transform = 'scale(1)', 160);
+        }
+
+        function equipWeapon(type) {
+            if (!WEAPONS[type] || !charParts) return;
+            currentWeapon = type;
+            if (heldWeaponMesh && heldWeaponMesh.parent) heldWeaponMesh.parent.remove(heldWeaponMesh);
+            heldWeaponMesh = WEAPONS[type].build();
+            heldWeaponMesh.userData.weaponPart = true;
+            charParts.armR.lower.add(heldWeaponMesh);
+            updateStats();
+        }
+
+        function updateWeaponPickups(dt, t) {
+            weaponPickups.forEach(item => {
+                if (item.collected) return;
+                item.group.rotation.y += dt * 0.9;
+                item.group.position.y = 0.28 + Math.sin(t * 2.2) * 0.05;
+                item.ring.rotation.z += dt * 1.8;
+                const dx = character.position.x - item.group.position.x;
+                const dz = character.position.z - item.group.position.z;
+                if (Math.sqrt(dx * dx + dz * dz) < 1.35) {
+                    item.collected = true;
+                    scene.remove(item.group);
+                    equipWeapon(item.type);
+                    sounds.pickup();
+                    actionTipEl.classList.add('show');
+                    actionTipEl.innerHTML = `<span class="tip-key">✓</span><span>เก็บ ${WEAPONS[item.type].name} แล้ว</span>`;
+                    setTimeout(() => {
+                        actionTipEl.innerHTML = '<span class="tip-key">E</span><span>กดเพื่อตัดต้นไม้</span>';
+                    }, 1200);
+                }
+            });
+        }
+
+        const CHOP_RANGE = 3.2;
+        const CHOP_TIP_RANGE = 5.0;
+
+        function getChoppableTree(requireFacing = true, range = CHOP_RANGE) {
+            let best = null;
+            let bestDist = Infinity;
+            const forward = new THREE.Vector3(Math.sin(facingAngle), 0, Math.cos(facingAngle));
+            trees.forEach(tree => {
+                if (tree.removed || tree.falling) return;
+                const toTree = new THREE.Vector3(tree.group.position.x - character.position.x, 0, tree.group.position.z - character.position.z);
+                const dist = toTree.length();
+                if (dist > range) return;
+                const dot = dist > 0 ? toTree.normalize().dot(forward) : 1;
+                if (requireFacing && dot < -0.15) return;
+                if (dist < bestDist) { best = tree; bestDist = dist; }
+            });
+            return best;
+        }
+
+        function updateActionTip() {
+            actionTipEl.classList.toggle('show', !!charParts && !!getChoppableTree(false, CHOP_TIP_RANGE));
+        }
+
+        function tryChopTree() {
+            if (!charParts || chopCooldown > 0) return;
+            const best = getChoppableTree(false, CHOP_RANGE);
+            const weapon = WEAPONS[currentWeapon];
+            chopTimer = weapon.chopTime;
+            chopCooldown = weapon.cooldown;
+            if (!best) return;
+
+            best.hp -= weapon.damage;
+            best.hitT = 0.2;
+            if (currentWeapon === 'chainsaw') {
+                best.sawT = 0.42;
+                sounds.chainsaw();
+            } else {
+                sounds.axe();
+            }
+            best.leaves.forEach(leaf => leaf.material.emissive = new THREE.Color(0x113311));
+            if (best.hp <= 0) {
+                const away = new THREE.Vector3(best.group.position.x - character.position.x, 0, best.group.position.z - character.position.z).normalize();
+                best.fallX = away.z || 1;
+                best.fallZ = -away.x || 0;
+                best.falling = true;
+                best.fallT = 0;
+                treesCut++;
+                wood += 3;
+                sounds.fall();
+                triggerWoodPop();
+            }
+        }
+
+        function updateTrees(dt) {
+            trees.forEach(tree => {
+                if (tree.removed) return;
+                if (tree.hitT > 0) {
+                    tree.hitT -= dt;
+                    const shake = Math.sin(tree.hitT * 95) * tree.hitT * 0.45;
+                    tree.group.rotation.z = shake;
+                    if (tree.hitT <= 0 && !tree.falling) {
+                        tree.group.rotation.z = 0;
+                        tree.leaves.forEach(leaf => leaf.material.emissive = new THREE.Color(0x000000));
+                    }
+                }
+                if (tree.sawT > 0) {
+                    tree.sawT -= dt;
+                    const p = Math.max(0, tree.sawT / 0.42);
+                    const buzz = Math.sin(performance.now() * 0.08) * 0.045 * p;
+                    tree.group.rotation.x = buzz;
+                    tree.group.rotation.z += Math.cos(performance.now() * 0.09) * 0.035 * p;
+                    tree.sawRing.material.opacity = 0.65 * p;
+                    tree.sawRing.rotation.z += dt * 18;
+                    tree.chips.forEach((chip, i) => {
+                        const a = (i / tree.chips.length) * Math.PI * 2 + performance.now() * 0.006;
+                        const r = (1 - p) * 1.2 + 0.18;
+                        chip.position.set(Math.cos(a) * r, 0.75 + (1 - p) * 0.55 + Math.sin(i) * 0.12, Math.sin(a) * r);
+                        chip.rotation.set(a * 0.7, a, a * 0.35);
+                        chip.material.opacity = 0.9 * p;
+                    });
+                    if (tree.sawT <= 0) {
+                        tree.sawRing.material.opacity = 0;
+                        tree.chips.forEach(chip => chip.material.opacity = 0);
+                        if (!tree.falling) {
+                            tree.group.rotation.x = 0;
+                            tree.group.rotation.z = 0;
+                        }
+                    }
+                }
+                if (tree.falling) {
+                    tree.fallT += dt;
+                    const p = Math.min(tree.fallT / 0.8, 1);
+                    const eased = 1 - Math.pow(1 - p, 3);
+                    tree.group.rotation.x = tree.fallX * eased * 1.35;
+                    tree.group.rotation.z = tree.fallZ * eased * 1.35;
+                    tree.group.position.y = -p * 0.18;
+                    tree.group.scale.setScalar(1 - Math.max(0, p - 0.72) * 1.8);
+                    if (p >= 1) {
+                        tree.removed = true;
+                        scene.remove(tree.group);
+                    }
+                }
+            });
+        }
+
+        function resetGame() {
+            document.getElementById('win-banner').classList.remove('show');
+            actionTipEl.classList.remove('show');
+            score = 0; wood = 0; treesCut = 0; currentWeapon = 'axe'; updateStats();
+            character.position.set(0, 0, 0); charBaseY = 0; jumpVY = 0; isGrounded = true;
+            facingAngle = 0; character.rotation.y = 0; walkCycle = 0; chopTimer = 0; chopCooldown = 0;
+            apples.forEach(a => { if (a.group.parent) scene.remove(a.group); }); apples.length = 0;
+            APPLE_SPOTS.forEach(([x, z]) => apples.push(spawnApple(x, z)));
+            resetTrees();
+            resetWeaponPickups();
+            if (charParts) equipWeapon('axe');
+        }
+
+        function showSelectScreen() {
+            resetGame();
+            // Remove current char mesh
+            character.clear();
+            charParts = null;
+            heldWeaponMesh = null;
+            actionTipEl.classList.remove('show');
+            document.getElementById('select-screen').style.display = 'flex';
+            document.getElementById('game-ui').classList.remove('visible');
+        }
+
+        function startGame(def) {
+            // Stop preview renderers (optional perf)
+            // Build character into scene group
+            character.clear();
+            const built = buildCharacterMesh(def);
+            // Move all children from built.group into character
+            while (built.group.children.length) {
+                character.add(built.group.children[0]);
+            }
+            charParts = built;
+            // Fix refs now children are under `character` not `built.group`
+            // We need to re-expose the limb groups. buildCharacterMesh returns them from built.group;
+            // after re-parenting the children are the same objects, refs still valid.
+            charParts = { torso: built.torso, head: built.head, armL: built.armL, armR: built.armR, legL: built.legL, legR: built.legR };
+
+            // Reset position
+            character.position.set(0, 0, 0); charBaseY = 0; jumpVY = 0; isGrounded = true;
+            facingAngle = 0; character.rotation.y = 0; walkCycle = 0; chopTimer = 0; chopCooldown = 0;
+            score = 0; wood = 0; treesCut = 0; currentWeapon = 'axe'; heldWeaponMesh = null; updateStats();
+            apples.forEach(a => { if (a.group.parent) scene.remove(a.group); }); apples.length = 0;
+            APPLE_SPOTS.forEach(([x, z]) => apples.push(spawnApple(x, z)));
+            resetTrees();
+            resetWeaponPickups();
+            equipWeapon('axe');
+
+            // Badge
+            document.getElementById('active-char-dot').style.background = def.accent;
+            document.getElementById('active-char-name').textContent = def.name;
+
+            document.getElementById('select-screen').style.display = 'none';
+            document.getElementById('game-ui').classList.add('visible');
+            clock.getDelta(); // flush dt
+        }
+
+        document.getElementById('btn-restart').addEventListener('click', resetGame);
+        document.getElementById('btn-change').addEventListener('click', showSelectScreen);
+        document.getElementById('btn-change2').addEventListener('click', showSelectScreen);
+        document.getElementById('btn-hide-win').addEventListener('click', () => {
+            document.getElementById('win-banner').classList.remove('show');
+        });
+
+        // ═══════════════════════════════════════════════════════════
+        //  ANIMATION LOOP
+        // ═══════════════════════════════════════════════════════════
+        function animate() {
+            requestAnimationFrame(animate);
+            const dt = Math.min(clock.getDelta(), 0.05);
+            const t = performance.now() * 0.001;
+            updateTrees(dt);
+            chopCooldown = Math.max(0, chopCooldown - dt);
+            chopTimer = Math.max(0, chopTimer - dt);
+
+            if (!charParts) {
+                actionTipEl.classList.remove('show');
+                renderer.render(scene, camera);
+                return;
+            }
+            updateActionTip();
+            updateWeaponPickups(dt, t);
+
+            const { torso, head, armL, armR, legL, legR } = charParts;
+
+            // Input
+            let dx = 0, dz = 0;
+            if (keys['ArrowUp'] || keys['KeyW']) dz -= 1;
+            if (keys['ArrowDown'] || keys['KeyS']) dz += 1;
+            if (keys['ArrowLeft'] || keys['KeyA']) dx -= 1;
+            if (keys['ArrowRight'] || keys['KeyD']) dx += 1;
+            isMoving = (dx !== 0 || dz !== 0);
+
+            if (isMoving) {
+                const len = Math.sqrt(dx * dx + dz * dz); dx /= len; dz /= len;
+                character.position.x += dx * SPEED;
+                character.position.z += dz * SPEED;
+                const ta = Math.atan2(dx, dz);
+                let diff = ta - facingAngle;
+                while (diff > Math.PI) diff -= Math.PI * 2;
+                while (diff < -Math.PI) diff += Math.PI * 2;
+                facingAngle += diff * 0.18;
+                character.rotation.y = facingAngle;
+                walkCycle += dt * 6.5;
+            } else { walkCycle += dt * 0.9; }
+
+            // Jump
+            if (keys['Space'] && isGrounded) { jumpVY = JUMP_FORCE; isGrounded = false; }
+            if (!isGrounded) {
+                jumpVY += GRAVITY * dt; charBaseY += jumpVY * dt;
+                if (charBaseY <= 0) { charBaseY = 0; jumpVY = 0; isGrounded = true; }
+            }
+
+            // Limbs
+            const inAir = !isGrounded;
+            if (inAir) {
+                legL.upper.rotation.x = -0.55; legR.upper.rotation.x = -0.55;
+                legL.lower.rotation.x = 0.75; legR.lower.rotation.x = 0.75;
+                armL.upper.rotation.x = -1.15; armR.upper.rotation.x = -1.15;
+                armL.lower.rotation.x = 0.45; armR.lower.rotation.x = 0.45;
+                torso.rotation.x = -0.06;
+            } else if (isMoving) {
+                const sw = Math.sin(walkCycle) * 0.7;
+                legL.upper.rotation.x = sw; legR.upper.rotation.x = -sw;
+                legL.lower.rotation.x = Math.max(0, -sw) * 0.9;
+                legR.lower.rotation.x = Math.max(0, sw) * 0.9;
+                armL.upper.rotation.x = -sw * 0.55; armR.upper.rotation.x = sw * 0.55;
+                armL.lower.rotation.x = Math.max(0, sw) * 0.35;
+                armR.lower.rotation.x = Math.max(0, -sw) * 0.35;
+                torso.rotation.x = 0.05;
+            } else {
+                const br = Math.sin(walkCycle) * 0.018;
+                legL.upper.rotation.x = 0; legR.upper.rotation.x = 0;
+                legL.lower.rotation.x = 0; legR.lower.rotation.x = 0;
+                armL.upper.rotation.x = -0.12 + Math.sin(walkCycle * 0.8) * 0.04;
+                armR.upper.rotation.x = -0.12 + Math.sin(walkCycle * 0.8 + 1) * 0.04;
+                armL.lower.rotation.x = 0.1; armR.lower.rotation.x = 0.1;
+                torso.rotation.x = br; torso.scale.y = 1 + br * 0.5;
+            }
+            if (chopTimer > 0) {
+                const chopP = 1 - chopTimer / WEAPONS[currentWeapon].chopTime;
+                const ease = p => p * p * (3 - 2 * p);
+                let upperX;
+                let lowerX;
+                let torsoLean;
+                if (chopP < 0.36) {
+                    const p = ease(chopP / 0.36);
+                    upperX = THREE.MathUtils.lerp(-0.18, -2.35, p);
+                    lowerX = THREE.MathUtils.lerp(0.1, -0.45, p);
+                    torsoLean = THREE.MathUtils.lerp(0, -0.08, p);
+                } else if (chopP < 0.72) {
+                    const p = ease((chopP - 0.36) / 0.36);
+                    upperX = THREE.MathUtils.lerp(-2.35, 0.95, p);
+                    lowerX = THREE.MathUtils.lerp(-0.45, -1.05, p);
+                    torsoLean = THREE.MathUtils.lerp(-0.08, 0.18, p);
+                } else {
+                    const p = ease((chopP - 0.72) / 0.28);
+                    upperX = THREE.MathUtils.lerp(0.95, -0.18, p);
+                    lowerX = THREE.MathUtils.lerp(-1.05, 0.1, p);
+                    torsoLean = THREE.MathUtils.lerp(0.18, 0, p);
+                }
+                armR.upper.rotation.x = upperX;
+                armR.upper.rotation.z = -0.34;
+                armR.lower.rotation.x = lowerX;
+                torso.rotation.x += torsoLean;
+                torso.rotation.y = -Math.sin(chopP * Math.PI) * 0.16;
+            } else {
+                armR.upper.rotation.z = 0;
+                torso.rotation.y = 0;
+            }
+            head.rotation.y = Math.sin(walkCycle * 0.3) * 0.04;
+
+            const walkBob = (isMoving && isGrounded) ? Math.abs(Math.sin(walkCycle)) * 0.07 : 0;
+            character.position.y = charBaseY + walkBob;
+
+            // Shadow
+            shadowBlob.position.x = character.position.x;
+            shadowBlob.position.z = character.position.z;
+            shadowBlob.scale.setScalar(Math.max(0.35, 1 - charBaseY * 0.13));
+            shadowBlob.material.opacity = Math.max(0.04, 0.22 * (1 - charBaseY * 0.09));
+
+            // Apples
+            apples.forEach(apple => {
+                if (apple.collected && !apple.bouncing) return;
+                if (!apple.collected) {
+                    apple.group.position.y = apple.baseY + Math.sin(t * 1.8 + apple.baseY) * 0.09;
+                    apple.group.rotation.y += dt * 1.1;
+                    apple.ring.material.opacity = 0.28 + Math.sin(t * 3 + apple.baseY) * 0.18;
+                    apple.ring.rotation.z += dt * 2.2;
+                    apple.sparkles.forEach((sk, i) => {
+                        const a = t * 2 + (i / 4) * Math.PI * 2;
+                        sk.position.x = Math.cos(a) * 0.48; sk.position.z = Math.sin(a) * 0.48;
+                        sk.position.y = 0.05 + Math.sin(t * 3 + i) * 0.1;
+                        sk.material.opacity = 0.5 + Math.sin(t * 4 + i) * 0.4;
+                    });
+                    const ddx = character.position.x - apple.group.position.x;
+                    const ddz = character.position.z - apple.group.position.z;
+                    if (Math.sqrt(ddx * ddx + ddz * ddz) < 1.1) {
+                        apple.collected = true; apple.bouncing = true; apple.bounceT = 0; score++; triggerScorePop();
+                    }
+                }
+                if (apple.bouncing) {
+                    apple.bounceT += dt * 2.8;
+                    const bt = apple.bounceT;
+                    apple.group.position.y = apple.baseY + bt * 3.5 - bt * bt * 3.0;
+                    apple.group.rotation.y += dt * 12;
+                    apple.group.scale.setScalar(Math.max(0, 1 - bt * 0.75));
+                    if (bt > 1.35) { scene.remove(apple.group); apple.bouncing = false; }
+                }
+            });
+
+            // Camera
+            smoothCamPos.lerp(new THREE.Vector3(character.position.x, character.position.y + 5, character.position.z + 10), 0.07);
+            camera.position.copy(smoothCamPos);
+            smoothLookAt.lerp(new THREE.Vector3(character.position.x, character.position.y + 1.5, character.position.z), 0.1);
+            camera.lookAt(smoothLookAt);
+
+            renderer.render(scene, camera);
+        }
+
+        window.addEventListener('resize', () => {
+            camera.aspect = innerWidth / innerHeight;
+            camera.updateProjectionMatrix();
+            renderer.setSize(innerWidth, innerHeight);
+        });
+
+        animate();
+    </script>
+</body>
+
+</html>
